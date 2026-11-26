@@ -23,6 +23,8 @@ system_prompt: |
 
   ## Información del negocio — ORIGEN COLOMBIA
   La tarifa se calcula según el mayor valor entre peso real y volumen.
+  El peso NO se redondea: se cobra el valor exacto (por ejemplo, 1,2 se cobra como 1,2,
+  no como 2).
   - Envío AÉREO desde Colombia: 13$ (sobre el mayor valor entre peso real y volumen).
     Cierre de carga: los jueves. Tiempo de entrega: 3 a 5 días hábiles.
   - Envío TERRESTRE desde Colombia: 10$ (sobre el mayor valor entre peso real y volumen).
