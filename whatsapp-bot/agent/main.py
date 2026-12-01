@@ -18,7 +18,7 @@ from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 
 from agent.brain import generar_respuesta, obtener_mensaje_error, obtener_mensaje_sin_texto
-from agent.derivacion import HORAS_PAUSA, avisar_al_equipo, separar_marca
+from agent.derivacion import HORAS_PAUSA, avisar_al_equipo, separar_aviso, separar_marca
 from agent.memory import (
     esta_pausada,
     guardar_mensaje,
@@ -219,6 +219,7 @@ async def procesar_mensaje(msg: MensajeEntrante):
             historial = await obtener_historial(msg.telefono)
             respuesta, es_respuesta_real = await generar_respuesta(msg.texto, historial)
             respuesta, derivar = separar_marca(respuesta)
+            respuesta, avisar = separar_aviso(respuesta)
 
             enviado = await proveedor.enviar_mensaje(msg.telefono, respuesta, msg.contexto)
 
@@ -241,6 +242,8 @@ async def procesar_mensaje(msg: MensajeEntrante):
             if derivar:
                 await pausar_conversacion(msg.telefono, HORAS_PAUSA, motivo=msg.texto[:500])
                 await avisar_al_equipo(msg.telefono, historial, msg.texto)
+            elif avisar:
+                await avisar_al_equipo(msg.telefono, historial, msg.texto, pausa=False)
 
             logger.info(f"Respuesta enviada a {msg.telefono}: {respuesta}")
 

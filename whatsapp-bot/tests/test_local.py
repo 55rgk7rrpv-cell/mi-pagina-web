@@ -14,7 +14,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from agent.brain import generar_respuesta  # noqa: E402
-from agent.derivacion import separar_marca  # noqa: E402
+from agent.derivacion import separar_aviso, separar_marca  # noqa: E402
 from agent.memory import (  # noqa: E402
     guardar_mensaje,
     inicializar_db,
@@ -67,9 +67,12 @@ async def main():
         print("\nAgente: ", end="", flush=True)
         respuesta, es_respuesta_real = await generar_respuesta(mensaje, historial)
         respuesta, derivar = separar_marca(respuesta)
+        respuesta, avisar = separar_aviso(respuesta)
         print(respuesta)
         if derivar:
             print("\n[En WhatsApp aqui se avisaria al equipo y el bot quedaria en pausa en este chat]")
+        elif avisar:
+            print("\n[En WhatsApp aqui se avisaria al equipo para registrar el dato; el bot sigue activo]")
         print()
 
         # Igual que en produccion: los avisos tecnicos no entran al historial

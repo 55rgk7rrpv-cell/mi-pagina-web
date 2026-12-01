@@ -21,6 +21,9 @@ from email.message import EmailMessage
 logger = logging.getLogger("agentkit")
 
 MARCA = "[[DERIVAR]]"
+# Aviso al equipo SIN pausar al bot: para trackings y datos de clientes nuevos, que el
+# equipo tiene que cargar en su sistema pero que no necesitan que un asesor tome el chat.
+MARCA_AVISO = "[[AVISAR_EQUIPO]]"
 HORAS_PAUSA = float(os.getenv("HANDOFF_HORAS") or "12")
 
 
@@ -32,14 +35,27 @@ def separar_marca(respuesta: str) -> tuple[str, bool]:
     return limpio, True
 
 
-def _armar_resumen(telefono: str, historial: list[dict], ultimo_mensaje: str) -> str:
+def separar_aviso(respuesta: str) -> tuple[str, bool]:
+    """Retorna (texto_para_el_cliente, hay_que_avisar_al_equipo_sin_pausar)."""
+    if MARCA_AVISO not in respuesta:
+        return respuesta, False
+    return respuesta.replace(MARCA_AVISO, "").strip(), True
+
+
+def _armar_resumen(
+    telefono: str, historial: list[dict], ultimo_mensaje: str, pausa: bool = True
+) -> str:
     lineas = [f"Cliente: {telefono}", "", "Ultimos mensajes:"]
     for m in historial[-8:]:
         quien = "Cliente" if m["role"] == "user" else "Cargo"
         lineas.append(f"  {quien}: {m['content']}")
     lineas.append(f"  Cliente: {ultimo_mensaje}")
-    lineas += ["", "Respondele desde la bandeja de entrada de Zernio.",
-               f"El bot queda en pausa en este chat durante {HORAS_PAUSA:g} horas."]
+    if pausa:
+        lineas += ["", "Respondele desde la bandeja de entrada de Zernio.",
+                   f"El bot queda en pausa en este chat durante {HORAS_PAUSA:g} horas."]
+    else:
+        lineas += ["", "Solo hay que registrar el dato en el sistema (tracking o cliente nuevo).",
+                   "Cargo sigue atendiendo este chat."]
     return "\n".join(lineas)
 
 
@@ -59,17 +75,24 @@ def _enviar_correo(asunto: str, cuerpo: str) -> None:
         smtp.send_message(msg)
 
 
-async def avisar_al_equipo(telefono: str, historial: list[dict], ultimo_mensaje: str) -> None:
-    """Avisa que un cliente necesita a una persona. Nunca lanza excepciones."""
-    resumen = _armar_resumen(telefono, historial, ultimo_mensaje)
-    logger.warning(f"DERIVACION a customer service:\n{resumen}")
+async def avisar_al_equipo(
+    telefono: str, historial: list[dict], ultimo_mensaje: str, pausa: bool = True
+) -> None:
+    """Avisa al equipo: derivacion (pausa=True) o dato a registrar (pausa=False). Nunca lanza."""
+    resumen = _armar_resumen(telefono, historial, ultimo_mensaje, pausa)
+    tipo = "DERIVACION a customer service" if pausa else "DATO PARA REGISTRAR"
+    logger.warning(f"{tipo}:\n{resumen}")
 
     if not (os.getenv("AVISO_EMAIL") and os.getenv("SMTP_HOST")):
         return  # sin correo configurado: el aviso queda solo en el log y en Zernio
 
     try:
         await asyncio.to_thread(
-            _enviar_correo, f"Cargonam: el cliente {telefono} necesita un asesor", resumen
+            _enviar_correo,
+            f"Cargonam: el cliente {telefono} necesita un asesor"
+            if pausa
+            else f"Cargonam: registrar tracking o cliente nuevo ({telefono})",
+            resumen,
         )
         logger.info(f"Aviso de derivacion enviado a {os.getenv('AVISO_EMAIL')}")
     except Exception as e:  # noqa: BLE001
