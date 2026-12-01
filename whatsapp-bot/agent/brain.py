@@ -10,9 +10,13 @@ import logging
 import os
 from datetime import datetime, timedelta, timezone
 
+import json
+
 import yaml
 from anthropic import AsyncAnthropic
 from dotenv import load_dotenv
+
+from agent.cotizador import HERRAMIENTA_COTIZAR, ejecutar_herramienta
 
 load_dotenv()
 logger = logging.getLogger("agentkit")
@@ -155,25 +159,49 @@ async def generar_respuesta(mensaje: str, historial: list[dict]) -> tuple[str, b
             max_tokens=MAX_TOKENS,
             system=system_prompt,
             messages=mensajes,
+            tools=[HERRAMIENTA_COTIZAR],
             **parametros_extra,
         )
 
+    async def _llamar_con_respaldo():
+        nonlocal extras
+        global _soporta_esfuerzo
+        try:
+            return await _llamar(extras)
+        except Exception as e:  # noqa: BLE001
+            if extras and _es_error_de_esfuerzo(e):
+                logger.warning(
+                    f"El modelo {MODELO} no acepta output_config.effort; se reintenta sin ese parametro."
+                )
+                _soporta_esfuerzo = False
+                extras = {}
+                return await _llamar({})
+            raise
+
+    # Ciclo de herramientas: si Claude pide la calculadora, se ejecuta aca y se le devuelve
+    # el resultado, hasta que conteste con texto. Maximo unas pocas vueltas por mensaje.
     try:
-        respuesta = await _llamar(extras)
+        for _ in range(4):
+            respuesta = await _llamar_con_respaldo()
+            if getattr(respuesta, "stop_reason", None) != "tool_use":
+                break
+            resultados = []
+            for bloque in respuesta.content:
+                if bloque.type == "tool_use":
+                    salida = ejecutar_herramienta(bloque.name, dict(bloque.input))
+                    logger.info(f"Herramienta {bloque.name}({bloque.input}) -> {salida}")
+                    resultados.append(
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": bloque.id,
+                            "content": json.dumps(salida, ensure_ascii=False),
+                        }
+                    )
+            mensajes.append({"role": "assistant", "content": respuesta.content})
+            mensajes.append({"role": "user", "content": resultados})
     except Exception as e:  # noqa: BLE001
-        if extras and _es_error_de_esfuerzo(e):
-            logger.warning(
-                f"El modelo {MODELO} no acepta output_config.effort; se reintenta sin ese parametro."
-            )
-            _soporta_esfuerzo = False
-            try:
-                respuesta = await _llamar({})
-            except Exception as e2:  # noqa: BLE001
-                logger.error(f"Error llamando a Claude: {e2}")
-                return obtener_mensaje_error(), False
-        else:
-            logger.error(f"Error llamando a Claude: {e}")
-            return obtener_mensaje_error(), False
+        logger.error(f"Error llamando a Claude: {e}")
+        return obtener_mensaje_error(), False
 
     if getattr(respuesta, "stop_reason", None) == "max_tokens":
         logger.warning(
