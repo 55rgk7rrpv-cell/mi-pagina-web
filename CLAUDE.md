@@ -41,8 +41,8 @@ Tienda de ropa femenina de Puerto Ordaz (Instagram @otrapintapzo). Next.js + Tai
 - No "leer" el artifact completo antes (cuesta ~10 mil tokens): intentar publicar. Si se rechaza porque la tarea diaria publicó otra versión, el rechazo guarda esa versión en un archivo local: leer solo sus primeras líneas (`limit: 4`) y publicar de nuevo. La versión de la tarea diaria solo difiere de la mía en el id de compilación.
 - Cada build deja archivos viejos en `assets/`: limpiarlos con `null` en `files` de vez en cuando (límite 511). Nunca borrar `tasa.json`, `index.html`, `index.txt`.
 
-## Tasa BCV (automática)
-- Tarea programada `trig_01JVqZGaVpMMV9xmRUJRenMV`, todos los días 5:47 (Caracas): `maison/scripts/preparar-tasa.sh` baja la tasa de ve.dolarapi.com, compila y publica con `tasa.json`. Rechaza saltos >25 % o datos viejos; la tienda no muestra Bs si la tasa tiene más de 4 días.
+## Tasa BCV (DESACTIVADA por la dueña, 2-dic-2026)
+- Tarea programada (pausada, no reactivar sin que lo pida) `trig_01JVqZGaVpMMV9xmRUJRenMV`, todos los días 5:47 (Caracas): `maison/scripts/preparar-tasa.sh` baja la tasa de ve.dolarapi.com, compila y publica con `tasa.json`. Rechaza saltos >25 % o datos viejos; la tienda no muestra Bs si la tasa tiene más de 4 días.
 - **La tarea compila desde la rama en GitHub: siempre hacer push antes de las 5:47**, o publicaría la versión anterior.
 - Entorno de nube `mi-pagina-web` (`env_013Qkqg2u3c9GTgtUTXWH8k4`) permite: ui.shadcn.com, reactbits.dev, www.canva.com, export-download.canva.com, ve.dolarapi.com.
 
